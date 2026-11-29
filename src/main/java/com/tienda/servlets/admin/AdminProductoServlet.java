@@ -135,7 +135,7 @@ public class AdminProductoServlet extends ApiServlet {
         p.setSoloMayores(Validar.booleano(p.getSoloMayores(), false));
         p.setActivo(Validar.booleano(p.getActivo(), true));
         p.setImagenUrl(Validar.patronOpcional(p.getImagenUrl(), "imagenUrl", 255, Validar.IMAGEN,
-                "ruta img/nombre.jpg o una dirección https"));
+                "imagen subida, ruta img/nombre.jpg o una dirección https"));
         List<Integer> subcategorias = Validar.lista(p.getSubcategorias(), "subcategorias", 1, 10);
         for (Integer id : subcategorias) {
             Validar.id(id, "subcategorias");

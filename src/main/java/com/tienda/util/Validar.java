@@ -23,7 +23,7 @@ public final class Validar {
     public static final Pattern NUMERO_EXTERIOR = Pattern.compile("^[A-Za-z0-9 /-]+$");
     public static final Pattern GUIA = Pattern.compile("^[A-Za-z0-9-]{5,40}$");
     public static final Pattern TOKEN = Pattern.compile("^[0-9a-f]{64}$");
-    public static final Pattern IMAGEN = Pattern.compile("^(img/[a-z0-9][a-z0-9-]*\\.(jpg|jpeg|png|webp)|https://[^\\s<>\"']{1,240})$");
+    public static final Pattern IMAGEN = Pattern.compile("^(img/[a-z0-9][a-z0-9-]*\\.(jpg|jpeg|png|webp)|api/imagenes/[1-9][0-9]{0,8}|https://[^\\s<>\"']{1,240})$");
     public static final Pattern OPCION_VARIANTE = Pattern.compile("^[\\p{L}0-9][\\p{L}0-9 .,/-]*$");
 
     public static final List<String> ESTADOS_MEXICO = List.of(
