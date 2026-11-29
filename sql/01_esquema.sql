@@ -24,6 +24,7 @@
 --  10. usuarios agrega fecha_nacimiento (validar mayoría de edad).
 --  11. Nuevas tablas favoritos y tokens_recuperacion.
 --  12. Categorías y productos de ejemplo de cada tipo de producto.
+--  13. Nueva tabla imagenes: fotos de productos subidas desde el panel.
 --
 --  CÓMO EJECUTAR EN DBEAVER:
 --   1. Selecciona tu conexión PostgreSQL.
@@ -35,7 +36,7 @@
 -- Limpieza (para poder ejecutar el script varias veces)
 DROP VIEW  IF EXISTS vw_ventas_por_producto, vw_pedidos_clientes, vw_calificacion_productos,
                     vw_stock_productos;
-DROP TABLE IF EXISTS tokens_recuperacion, favoritos, resenas, pagos, detalle_pedido, pedidos,
+DROP TABLE IF EXISTS imagenes, tokens_recuperacion, favoritos, resenas, pagos, detalle_pedido, pedidos,
                      metodos_pago, variantes_producto, producto_subcategoria, productos,
                      proveedores, subcategorias, categorias, direcciones, usuarios, roles CASCADE;
 DROP FUNCTION IF EXISTS fn_descontar_stock() CASCADE;
@@ -306,6 +307,22 @@ CREATE TABLE tokens_recuperacion (
     usado           BOOLEAN     NOT NULL DEFAULT FALSE,
     CONSTRAINT fk_token_usuario FOREIGN KEY (id_usuario)
         REFERENCES usuarios(id_usuario) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- =====================================================================
+-- 17. IMAGENES  (fotos subidas desde el panel de administración)
+-- =====================================================================
+CREATE TABLE imagenes (
+    id_imagen       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tipo            VARCHAR(20) NOT NULL,
+    datos           BYTEA       NOT NULL,
+    tamano          INT         NOT NULL,
+    id_usuario      INT,
+    fecha_subida    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_imagen_tipo   CHECK (tipo IN ('image/jpeg','image/png','image/webp')),
+    CONSTRAINT chk_imagen_tamano CHECK (tamano > 0 AND tamano <= 2097152),
+    CONSTRAINT fk_imagen_usuario FOREIGN KEY (id_usuario)
+        REFERENCES usuarios(id_usuario) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
 -- Índices

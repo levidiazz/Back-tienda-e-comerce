@@ -25,7 +25,7 @@ Docente: Anaya Bautista Guadalupe Berenice
 - Maven y NetBeans
 
 **Base de datos**
-- PostgreSQL con 16 tablas, vistas y triggers (descuento de stock y validación de mayoría de edad)
+- PostgreSQL con 17 tablas, vistas y triggers (descuento de stock y validación de mayoría de edad)
 
 **Frontend**
 - Angular 19 ([levidiazz/tienda-ecommerce](https://github.com/levidiazz/tienda-ecommerce))
