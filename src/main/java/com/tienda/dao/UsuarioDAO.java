@@ -155,6 +155,73 @@ public class UsuarioDAO {
         }
     }
 
+    public void eliminarCuenta(int idUsuario, String hashAleatorio) throws SQLException {
+        String sqlPendientes = """
+                SELECT p.id_pedido
+                  FROM pedidos p
+                  JOIN direcciones d ON d.id_direccion = p.id_direccion
+                 WHERE d.id_usuario = ? AND p.estado = 'pendiente'
+                   FOR UPDATE OF p
+                """;
+        String sqlAnonimizar = """
+                UPDATE usuarios
+                   SET nombre = 'Cuenta', apellidos = 'eliminada', email = ?, telefono = NULL,
+                       fecha_nacimiento = NULL, password_hash = ?, activo = FALSE
+                 WHERE id_usuario = ?
+                """;
+        String[] limpiezas = {
+            "DELETE FROM favoritos WHERE id_usuario = ?",
+            "DELETE FROM resenas WHERE id_usuario = ?",
+            "DELETE FROM tokens_recuperacion WHERE id_usuario = ?",
+            """
+            DELETE FROM direcciones d
+             WHERE d.id_usuario = ?
+               AND NOT EXISTS (SELECT 1 FROM pedidos p WHERE p.id_direccion = d.id_direccion)
+            """
+        };
+        PedidoDAO pedidoDAO = new PedidoDAO();
+        try (Connection conn = ConexionDB.getConexion()) {
+            conn.setAutoCommit(false);
+            try {
+                List<Integer> pendientes = new ArrayList<>();
+                try (PreparedStatement ps = conn.prepareStatement(sqlPendientes)) {
+                    ps.setInt(1, idUsuario);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            pendientes.add(rs.getInt(1));
+                        }
+                    }
+                }
+                for (int idPedido : pendientes) {
+                    pedidoDAO.regresarStock(conn, idPedido);
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE pedidos SET estado = 'cancelado' WHERE id_pedido = ?")) {
+                        ps.setInt(1, idPedido);
+                        ps.executeUpdate();
+                    }
+                }
+                for (String sql : limpiezas) {
+                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                        ps.setInt(1, idUsuario);
+                        ps.executeUpdate();
+                    }
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sqlAnonimizar)) {
+                    ps.setString(1, "eliminada-" + idUsuario + "@cuenta.invalid");
+                    ps.setString(2, hashAleatorio);
+                    ps.setInt(3, idUsuario);
+                    if (ps.executeUpdate() == 0) {
+                        throw ApiExcepcion.noEncontrado("El usuario no existe");
+                    }
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
     private Usuario mapear(ResultSet rs) throws SQLException {
         Usuario usuario = new Usuario();
         usuario.setIdUsuario(rs.getInt("id_usuario"));

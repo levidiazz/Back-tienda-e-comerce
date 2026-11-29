@@ -235,7 +235,7 @@ public class PedidoDAO {
         }
     }
 
-    private void regresarStock(Connection conn, int idPedido) throws SQLException {
+    void regresarStock(Connection conn, int idPedido) throws SQLException {
         String sqlVariantes = """
                 UPDATE variantes_producto v
                    SET stock = v.stock + d.cantidad
