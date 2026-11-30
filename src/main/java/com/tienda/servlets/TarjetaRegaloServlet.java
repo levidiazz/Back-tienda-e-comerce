@@ -1,6 +1,7 @@
 package com.tienda.servlets;
 
 import com.tienda.dao.TarjetaRegaloDAO;
+import com.tienda.modelos.SolicitudPago;
 import com.tienda.modelos.TarjetaRegalo;
 import com.tienda.modelos.Usuario;
 import com.tienda.util.ApiExcepcion;
@@ -19,15 +20,15 @@ public class TarjetaRegaloServlet extends ApiServlet {
     private final transient TarjetaRegaloDAO tarjetaRegaloDAO = new TarjetaRegaloDAO();
 
     @Override
-    protected void get(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    protected void post(HttpServletRequest request, HttpServletResponse response) throws Exception {
         Usuario usuario = Sesion.requerirUsuario(request);
         List<String> ruta = segmentos(request);
-        if (ruta.size() != 1) {
+        if (ruta.size() != 1 || !ruta.get(0).equals("consulta")) {
             throw noEncontrada();
         }
         String clave = "regalo:" + usuario.getIdUsuario();
         IntentosLogin.verificar(clave);
-        String codigo = TarjetaRegaloDAO.normalizar(ruta.get(0));
+        String codigo = TarjetaRegaloDAO.normalizar(leer(request, SolicitudPago.class).getCodigoRegalo());
         TarjetaRegalo tarjeta = tarjetaRegaloDAO.consultar(codigo);
         if (tarjeta == null) {
             IntentosLogin.registrarFallo(clave);

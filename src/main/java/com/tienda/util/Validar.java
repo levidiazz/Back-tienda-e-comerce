@@ -12,19 +12,29 @@ import java.util.regex.Pattern;
 
 public final class Validar {
 
-    public static final Pattern TEXTO = Pattern.compile("^[^<>\\p{Cntrl}]*$");
-    public static final Pattern TEXTO_LARGO = Pattern.compile("^[^<>\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]*$");
-    public static final Pattern NOMBRE = Pattern.compile("^\\p{L}[\\p{L} .'-]*$");
-    public static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$");
-    public static final Pattern TELEFONO = Pattern.compile("^[0-9]{10}$");
+    public static final Pattern PERSONA = Pattern.compile("^\\p{L}+( \\p{L}+)*$");
+    public static final Pattern CATALOGO = Pattern.compile("^\\p{L}+( \\p{L}+)*$");
+    public static final Pattern DIRECCION = Pattern.compile("^[\\p{L}0-9][\\p{L}0-9 .,#]*$");
+    public static final Pattern COMERCIAL = Pattern.compile("^[\\p{L}0-9][\\p{L}0-9 .,$%&()/+-]*$");
+    public static final Pattern TEXTO_LARGO = Pattern.compile("^[\\p{L}0-9 \\n.,;:¿?¡!()\"'%$&/+-]*$");
+    public static final Pattern BUSQUEDA = Pattern.compile("^[\\p{L}0-9][\\p{L}0-9 .-]*$");
+    public static final Pattern EMAIL = Pattern.compile("^[a-z0-9]+([._%+-][a-z0-9]+)*@[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*\\.[a-z]{2,}$");
+    public static final Pattern TELEFONO = Pattern.compile("^[2-9][0-9]{9}$");
     public static final Pattern CODIGO_POSTAL = Pattern.compile("^[0-9]{5}$");
     public static final Pattern SKU = Pattern.compile("^[A-Z0-9]+(-[A-Z0-9]+)*$");
     public static final Pattern RFC = Pattern.compile("^[A-ZÑ&]{3,4}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{3}$");
-    public static final Pattern NUMERO_EXTERIOR = Pattern.compile("^[A-Za-z0-9 /-]+$");
-    public static final Pattern GUIA = Pattern.compile("^[A-Za-z0-9-]{5,40}$");
+    public static final Pattern NUMERO_EXTERIOR = Pattern.compile("^(S/N|[0-9]{1,5}( ?[A-Z])?)$");
+    public static final Pattern GUIA = Pattern.compile("^(?=.*[0-9])[A-Za-z0-9]+(-[A-Za-z0-9]+)*$");
     public static final Pattern TOKEN = Pattern.compile("^[0-9a-f]{64}$");
     public static final Pattern IMAGEN = Pattern.compile("^(img/[a-z0-9][a-z0-9-]*\\.(jpg|jpeg|png|webp)|api/imagenes/[1-9][0-9]{0,8}|https://[^\\s<>\"']{1,240})$");
-    public static final Pattern OPCION_VARIANTE = Pattern.compile("^[\\p{L}0-9][\\p{L}0-9 .,/-]*$");
+    public static final Pattern OPCION_VARIANTE = Pattern.compile("^[\\p{L}0-9]+([ .][\\p{L}0-9]+)*$");
+    private static final Pattern PUNTUACION_SEGUIDA = Pattern.compile("[.,#$%&/+;:¿?¡!\"'-]{2,}|\\(\\(|\\)\\)|\\(\\)");
+    private static final Pattern MISMO_CARACTER = Pattern.compile("(.)\\1{3,}");
+    private static final Pattern ALGUNA_LETRA = Pattern.compile("\\p{L}");
+    private static final List<String> FILAS_TECLADO = List.of("qwertyuiop", "asdfghjklñ", "zxcvbnm", "abcdefghijklmnopqrstuvwxyz");
+    private static final Pattern VOCAL = Pattern.compile("(?i)[aeiouyáéíóúü]");
+    private static final Pattern REPETIDAS = Pattern.compile("(?i)(\\p{L})\\1\\1");
+    private static final Pattern CONSONANTES = Pattern.compile("(?i)[b-df-hj-np-tv-xzñ]{5,}");
 
     public static final List<String> ESTADOS_MEXICO = List.of(
             "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua",
@@ -36,40 +46,85 @@ public final class Validar {
     private Validar() {
     }
 
-    public static String texto(String valor, String campo, int minimo, int maximo) {
+    public static String limpiar(String valor) {
+        return valor == null ? null : valor.strip().replaceAll("[ \\t]+", " ");
+    }
+
+    private static String base(String valor, String campo, int minimo, int maximo) {
         if (valor == null || valor.isBlank()) {
             throw ApiExcepcion.solicitudInvalida("El campo " + campo + " es obligatorio");
         }
-        String limpio = valor.strip();
+        String limpio = limpiar(valor);
         if (limpio.length() < minimo || limpio.length() > maximo) {
             throw ApiExcepcion.solicitudInvalida("El campo " + campo + " debe tener entre " + minimo + " y " + maximo + " caracteres");
         }
-        if (!TEXTO.matcher(limpio).matches()) {
-            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " contiene caracteres no permitidos");
+        return limpio;
+    }
+
+    private static String conReglas(String valor, String campo, int minimo, int maximo, Pattern permitido, String formato) {
+        String limpio = base(valor, campo, minimo, maximo);
+        if (!permitido.matcher(limpio).matches() || PUNTUACION_SEGUIDA.matcher(limpio).find()
+                || MISMO_CARACTER.matcher(limpio).find() || !ALGUNA_LETRA.matcher(limpio).find()) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: " + formato);
         }
         return limpio;
+    }
+
+    public static String texto(String valor, String campo, int minimo, int maximo) {
+        return conReglas(valor, campo, minimo, maximo, COMERCIAL, "letras, números y los signos . , $ % & ( ) / + -");
     }
 
     public static String textoOpcional(String valor, String campo, int maximo) {
         return valor == null || valor.isBlank() ? null : texto(valor, campo, 1, maximo);
     }
 
+    public static String direccion(String valor, String campo, int minimo, int maximo) {
+        return conReglas(valor, campo, minimo, maximo, DIRECCION, "letras, números, espacios y los signos . , #");
+    }
+
+    public static String direccionOpcional(String valor, String campo, int maximo) {
+        return valor == null || valor.isBlank() ? null : direccion(valor, campo, 3, maximo);
+    }
+
+    public static String catalogo(String valor, String campo, int maximo) {
+        String limpio = base(valor, campo, 2, maximo);
+        if (!CATALOGO.matcher(limpio).matches() || MISMO_CARACTER.matcher(limpio).find()) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: solo letras y espacios");
+        }
+        return limpio;
+    }
+
+    public static String catalogoOpcional(String valor, String campo, int maximo) {
+        return valor == null || valor.isBlank() ? null : catalogo(valor, campo, maximo);
+    }
+
+    public static String busqueda(String valor, String campo, int maximo) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String limpio = base(valor, campo, 1, maximo);
+        if (!BUSQUEDA.matcher(limpio).matches()) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: solo letras, números, espacios, puntos y guiones");
+        }
+        return limpio;
+    }
+
     public static String textoLargoOpcional(String valor, String campo, int maximo) {
         if (valor == null || valor.isBlank()) {
             return null;
         }
-        String limpio = valor.strip();
+        String limpio = valor.strip().replace("\r\n", "\n").replaceAll("[ \\t]+", " ").replaceAll("\\n{3,}", "\n\n");
         if (limpio.length() > maximo) {
             throw ApiExcepcion.solicitudInvalida("El campo " + campo + " admite máximo " + maximo + " caracteres");
         }
-        if (!TEXTO_LARGO.matcher(limpio).matches()) {
-            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " contiene caracteres no permitidos");
+        if (!TEXTO_LARGO.matcher(limpio).matches() || MISMO_CARACTER.matcher(limpio).find() || !ALGUNA_LETRA.matcher(limpio).find()) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: letras, números y signos de puntuación comunes");
         }
         return limpio;
     }
 
     public static String patron(String valor, String campo, int minimo, int maximo, Pattern patron, String formato) {
-        String limpio = texto(valor, campo, minimo, maximo);
+        String limpio = base(valor, campo, minimo, maximo);
         if (!patron.matcher(limpio).matches()) {
             throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: " + formato);
         }
@@ -81,7 +136,62 @@ public final class Validar {
     }
 
     public static String nombre(String valor, String campo, int maximo) {
-        return patron(valor, campo, 2, maximo, NOMBRE, "solo letras, espacios, puntos, apóstrofes y guiones");
+        String limpio = base(valor, campo, 2, maximo);
+        String mensaje = nombreInvalido(limpio);
+        if (mensaje != null) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: " + mensaje);
+        }
+        return limpio;
+    }
+
+    public static String titularTarjeta(String valor, String campo) {
+        String limpio = nombre(valor, campo, 80);
+        if (limpio.length() < 5 || !limpio.contains(" ")) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: escribe nombre y apellido como aparecen en la tarjeta");
+        }
+        return limpio;
+    }
+
+    public static String lugar(String valor, String campo, int maximo) {
+        String limpio = base(valor, campo, 2, maximo);
+        if (!PERSONA.matcher(limpio).matches() || MISMO_CARACTER.matcher(limpio).find() || REPETIDAS.matcher(limpio).find()) {
+            throw ApiExcepcion.solicitudInvalida("El campo " + campo + " no es válido: solo letras y espacios");
+        }
+        return limpio;
+    }
+
+    private static String nombreInvalido(String nombre) {
+        if (!PERSONA.matcher(nombre).matches()) {
+            return "solo letras y un espacio entre palabras, sin números ni signos";
+        }
+        String[] palabras = nombre.split(" ");
+        if (palabras.length > 6) {
+            return "demasiadas palabras";
+        }
+        for (String palabra : palabras) {
+            String minuscula = palabra.toLowerCase();
+            if (palabra.length() == 1 && !minuscula.equals("y") && !minuscula.equals("e")) {
+                return "escribe las palabras completas, sin letras sueltas";
+            }
+            if ((palabra.length() >= 3 && !VOCAL.matcher(palabra).find()) || REPETIDAS.matcher(palabra).find()
+                    || CONSONANTES.matcher(palabra).find() || deTeclado(palabra)) {
+                return "\"" + palabra + "\" no parece un nombre";
+            }
+        }
+        return null;
+    }
+
+    private static boolean deTeclado(String palabra) {
+        String minusculas = palabra.toLowerCase();
+        for (String fila : FILAS_TECLADO) {
+            for (int i = 0; i + 4 <= fila.length(); i++) {
+                String tramo = fila.substring(i, i + 4);
+                if (minusculas.contains(tramo) || minusculas.contains(new StringBuilder(tramo).reverse())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static String nombreOpcional(String valor, String campo, int maximo) {
@@ -89,7 +199,7 @@ public final class Validar {
     }
 
     public static String email(String valor) {
-        return patron(valor, "email", 6, 120, EMAIL, "ejemplo: nombre@correo.com").toLowerCase();
+        return patron(valor == null ? null : valor.strip().toLowerCase(), "email", 6, 120, EMAIL, "ejemplo: nombre@correo.com");
     }
 
     public static String emailOpcional(String valor) {
@@ -97,7 +207,16 @@ public final class Validar {
     }
 
     public static String telefonoOpcional(String valor) {
-        return patronOpcional(valor, "telefono", 10, TELEFONO, "10 dígitos sin espacios");
+        String telefono = patronOpcional(valor, "telefono", 10, TELEFONO, "10 dígitos sin espacios, sin empezar con 0 o 1");
+        if (telefono != null && telefono.chars().distinct().count() == 1) {
+            throw ApiExcepcion.solicitudInvalida("El campo telefono no es válido: no puede ser el mismo dígito repetido");
+        }
+        return telefono;
+    }
+
+    public static String numeroExterior(String valor) {
+        return patron(valor == null ? null : valor.strip().toUpperCase(), "numero", 1, 10, NUMERO_EXTERIOR,
+                "número de 1 a 5 dígitos con una letra opcional (ej. 120, 12B) o S/N");
     }
 
     public static String sku(String valor) {

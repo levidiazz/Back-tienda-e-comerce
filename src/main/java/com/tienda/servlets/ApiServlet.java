@@ -140,7 +140,7 @@ public abstract class ApiServlet extends HttpServlet {
     }
 
     protected String parametroTexto(HttpServletRequest request, String nombre, int maximo) {
-        return Validar.textoOpcional(request.getParameter(nombre), nombre, maximo);
+        return Validar.busqueda(request.getParameter(nombre), nombre, maximo);
     }
 
     protected String parametroOpcion(HttpServletRequest request, String nombre, List<String> opciones) {

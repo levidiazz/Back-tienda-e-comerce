@@ -53,7 +53,7 @@ public class AdminSubcategoriaServlet extends ApiServlet {
         if (!categoriaAdminDAO.existeCategoria(idCategoria)) {
             throw ApiExcepcion.solicitudInvalida("La categoría no existe");
         }
-        subcategoria.setNombre(Validar.nombre(subcategoria.getNombre(), "nombre", 60));
+        subcategoria.setNombre(Validar.catalogo(subcategoria.getNombre(), "nombre", 60));
         subcategoria.setDescripcion(Validar.textoOpcional(subcategoria.getDescripcion(), "descripcion", 200));
         return subcategoria;
     }

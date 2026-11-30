@@ -56,7 +56,7 @@ public class AdminCategoriaServlet extends ApiServlet {
     }
 
     private Categoria validar(Categoria categoria) {
-        categoria.setNombre(Validar.nombre(categoria.getNombre(), "nombre", 60));
+        categoria.setNombre(Validar.catalogo(categoria.getNombre(), "nombre", 60));
         categoria.setDescripcion(Validar.textoOpcional(categoria.getDescripcion(), "descripcion", 200));
         return categoria;
     }

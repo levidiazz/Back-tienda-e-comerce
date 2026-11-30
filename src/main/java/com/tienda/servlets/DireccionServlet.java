@@ -89,13 +89,13 @@ public class DireccionServlet extends ApiServlet {
     }
 
     private Direccion validar(Direccion d) {
-        d.setCalle(Validar.texto(d.getCalle(), "calle", 3, 100));
-        d.setNumero(Validar.patron(d.getNumero(), "numero", 1, 10, Validar.NUMERO_EXTERIOR, "letras, números, espacios, / o -"));
-        d.setColonia(Validar.texto(d.getColonia(), "colonia", 3, 80));
-        d.setCiudad(Validar.nombre(d.getCiudad(), "ciudad", 80));
+        d.setCalle(Validar.direccion(d.getCalle(), "calle", 3, 100));
+        d.setNumero(Validar.numeroExterior(d.getNumero()));
+        d.setColonia(Validar.direccion(d.getColonia(), "colonia", 3, 80));
+        d.setCiudad(Validar.lugar(d.getCiudad(), "ciudad", 80));
         d.setEstado(Validar.opcion(d.getEstado(), "estado", Validar.ESTADOS_MEXICO));
         d.setCodigoPostal(Validar.patron(d.getCodigoPostal(), "codigoPostal", 5, 5, Validar.CODIGO_POSTAL, "5 dígitos"));
-        d.setReferencias(Validar.textoOpcional(d.getReferencias(), "referencias", 200));
+        d.setReferencias(Validar.direccionOpcional(d.getReferencias(), "referencias", 200));
         d.setEsPrincipal(Validar.booleano(d.getEsPrincipal(), false));
         return d;
     }

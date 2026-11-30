@@ -154,7 +154,7 @@ public class AdminProductoServlet extends ApiServlet {
             throw ApiExcepcion.solicitudInvalida("Un producto sin opciones no lleva variantes");
         }
         v.setTalla(Validar.patronOpcional(v.getTalla(), campo + ".talla", 10, Validar.OPCION_VARIANTE, "letras y números"));
-        v.setColor(Validar.nombreOpcional(v.getColor(), campo + ".color", 30));
+        v.setColor(Validar.catalogoOpcional(v.getColor(), campo + ".color", 30));
         v.setCapacidad(Validar.patronOpcional(v.getCapacidad(), campo + ".capacidad", 20, Validar.OPCION_VARIANTE, "ej. 128 GB"));
         v.setPresentacion(Validar.patronOpcional(v.getPresentacion(), campo + ".presentacion", 20, Validar.OPCION_VARIANTE, "ej. 500 g"));
         String requerido = switch (tipo) {

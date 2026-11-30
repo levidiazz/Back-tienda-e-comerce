@@ -7,6 +7,7 @@ import com.tienda.modelos.Restablecimiento;
 import com.tienda.modelos.Usuario;
 import com.tienda.util.ApiExcepcion;
 import com.tienda.util.Contrasenas;
+import com.tienda.util.Correo;
 import com.tienda.util.IntentosLogin;
 import com.tienda.util.Sesion;
 import com.tienda.util.Validar;
@@ -14,11 +15,15 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @WebServlet("/api/auth/*")
 public class AuthServlet extends ApiServlet {
 
     private static final long serialVersionUID = 1L;
+    private static final long ESPERA_ENTRE_CORREOS_MS = 60_000L;
+    private static final Map<String, Long> ULTIMO_ENVIO = new ConcurrentHashMap<>();
 
     private final transient UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final transient TokenDAO tokenDAO = new TokenDAO();
@@ -28,7 +33,7 @@ public class AuthServlet extends ApiServlet {
         if (!segmentos(request).equals(List.of("sesion"))) {
             throw noEncontrada();
         }
-        ok(response, Sesion.requerirUsuario(request));
+        ok(response, Sesion.usuarioActual(request));
     }
 
     @Override
@@ -52,6 +57,7 @@ public class AuthServlet extends ApiServlet {
 
     private void registrar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         Usuario nuevo = leer(request, Usuario.class);
+        Validar.requerido(nuevo.getFechaNacimiento(), "fechaNacimiento");
         Validar.datosUsuario(nuevo);
         Validar.contrasenaNueva(nuevo.getContrasena(), "contrasena");
         if (usuarioDAO.buscarPorEmail(nuevo.getEmail()) != null) {
@@ -84,9 +90,15 @@ public class AuthServlet extends ApiServlet {
     private void recuperar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         Credenciales datos = leer(request, Credenciales.class);
         Usuario usuario = usuarioDAO.buscarPorEmail(Validar.email(datos.getEmail()));
-        if (usuario != null && usuario.getActivo()) {
+        if (usuario != null && usuario.getActivo() && puedeEnviar(usuario.getEmail())) {
             String token = tokenDAO.crear(usuario.getIdUsuario());
-            log("Enlace de recuperación para " + usuario.getEmail() + ": #/cuenta/restablecer?token=" + token);
+            String enlace = Correo.urlApp() + "/#/cuenta/restablecer?token=" + token;
+            if (Correo.configurado()) {
+                Correo.enviarEnSegundoPlano(usuario.getEmail(), usuario.getNombre() + " " + usuario.getApellidos(),
+                        "Crea una nueva contraseña", correoRecuperacion(usuario.getNombre(), enlace));
+            } else {
+                log("Correo no configurado. Enlace de recuperación para " + usuario.getEmail() + ": " + enlace);
+            }
         }
         ok(response, mensaje("Si el correo está registrado, recibirás un enlace para crear una nueva contraseña"));
     }
@@ -101,5 +113,27 @@ public class AuthServlet extends ApiServlet {
         }
         usuarioDAO.actualizarHash(idUsuario, Contrasenas.cifrar(contrasena));
         ok(response, mensaje("Tu contraseña se actualizó"));
+    }
+
+    private static boolean puedeEnviar(String email) {
+        long ahora = System.currentTimeMillis();
+        ULTIMO_ENVIO.values().removeIf(momento -> ahora - momento > ESPERA_ENTRE_CORREOS_MS);
+        return ULTIMO_ENVIO.putIfAbsent(email, ahora) == null;
+    }
+
+    private static String correoRecuperacion(String nombre, String enlace) {
+        String liga = Correo.escapar(enlace);
+        return """
+                <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#222">
+                  <h1 style="font-size:20px;letter-spacing:.2em;margin:0 0 24px">TIANGUIS</h1>
+                  <p>Hola %s:</p>
+                  <p>Recibimos una solicitud para cambiar la contraseña de tu cuenta. Da clic en el botón para crear una nueva:</p>
+                  <p style="margin:28px 0">
+                    <a href="%s" style="background:#222;color:#fff;padding:14px 24px;text-decoration:none;font-weight:bold;letter-spacing:.1em">CREAR NUEVA CONTRASEÑA</a>
+                  </p>
+                  <p style="font-size:13px;color:#666">El enlace sirve una sola vez y vence en 30 minutos. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>
+                  <p style="font-size:12px;color:#999;word-break:break-all">Si el botón no funciona, copia esta dirección en tu navegador:<br>%s</p>
+                </div>
+                """.formatted(Correo.escapar(nombre), liga, liga);
     }
 }

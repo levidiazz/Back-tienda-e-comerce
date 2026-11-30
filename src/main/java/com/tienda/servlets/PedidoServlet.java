@@ -127,7 +127,7 @@ public class PedidoServlet extends ApiServlet {
         if (!TARJETA.matcher(numero).matches() || !luhn(numero)) {
             throw ApiExcepcion.solicitudInvalida("El número de tarjeta no es válido");
         }
-        Validar.nombre(solicitud.getTitular(), "titular", 80);
+        Validar.titularTarjeta(solicitud.getTitular(), "titular");
         String vencimiento = Validar.patron(solicitud.getVencimiento(), "vencimiento", 5, 5, VENCIMIENTO, "formato MM/AA");
         YearMonth fecha = YearMonth.of(2000 + Integer.parseInt(vencimiento.substring(3)), Integer.parseInt(vencimiento.substring(0, 2)));
         if (fecha.isBefore(YearMonth.now())) {
