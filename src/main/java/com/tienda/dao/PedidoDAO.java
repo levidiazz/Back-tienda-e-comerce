@@ -7,6 +7,7 @@ import com.tienda.modelos.DetallePedido;
 import com.tienda.modelos.Direccion;
 import com.tienda.modelos.NuevoPedido;
 import com.tienda.modelos.Pedido;
+import com.tienda.modelos.TarjetaRegalo;
 import com.tienda.util.ApiExcepcion;
 import com.tienda.util.Cifrado;
 import java.math.BigDecimal;
@@ -135,6 +136,10 @@ public class PedidoDAO {
     }
 
     public Pedido buscar(int idPedido) throws SQLException {
+        return buscar(idPedido, false);
+    }
+
+    public Pedido buscar(int idPedido, boolean conCodigos) throws SQLException {
         try (Connection conn = ConexionDB.getConexion()) {
             Pedido pedido;
             try (PreparedStatement ps = conn.prepareStatement(SELECT_BASE + " WHERE p.id_pedido = ?")) {
@@ -149,6 +154,10 @@ public class PedidoDAO {
             pedido.setDireccion(buscarDireccion(conn, pedido.getIdDireccion()));
             pedido.setDetalles(listarDetalles(conn, idPedido));
             pedido.setPago(new PagoDAO().buscarPorPedido(conn, idPedido));
+            List<TarjetaRegalo> tarjetas = new TarjetaRegaloDAO().listarPorPedido(conn, idPedido, conCodigos);
+            if (!tarjetas.isEmpty()) {
+                pedido.setTarjetasRegalo(tarjetas);
+            }
             return pedido;
         }
     }
@@ -163,6 +172,7 @@ public class PedidoDAO {
                 }
                 if ("cancelado".equals(cambio.getEstado())) {
                     regresarStock(conn, idPedido);
+                    new TarjetaRegaloDAO().alCancelar(conn, idPedido);
                 }
                 String sql = """
                         UPDATE pedidos

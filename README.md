@@ -53,3 +53,15 @@ Contraseña de todas las cuentas: **Tienda2026**
 **Datos de pago de prueba**
 - Tarjeta: 4242 4242 4242 4242, cualquier fecha futura, CVV 123
 - PayPal: folio PAYID-9KQ21XYZ
+- Tarjeta de regalo: compra una (DIG-200, DIG-500 o DIG-1000) y usa el código que aparece en el detalle del pedido
+
+## Tarjetas de regalo
+
+- Al pagar un pedido que trae tarjetas de regalo se genera un código de 16 caracteres por cada tarjeta (ej. `ABCD-EFGH-JKLM-NP23`). Se guarda cifrado con AES y se busca por su hash SHA-256.
+- Si el pedido solo trae tarjetas de regalo, pasa directo a **entregado** (no se envía nada).
+- El código se usa como método de pago "Tarjeta de regalo". El saldo debe cubrir el total; lo que sobra queda en la tarjeta.
+- No se pueden comprar tarjetas de regalo con otra tarjeta de regalo.
+- Si se cancela un pedido pagado con tarjeta de regalo, el saldo regresa. Si se cancela el pedido con el que se compró la tarjeta, la tarjeta se desactiva.
+- Tras 5 códigos equivocados seguidos se bloquea el intento por 15 minutos.
+- `GET /api/tarjetas-regalo/{codigo}` (con sesión) consulta el saldo.
+- La tabla `tarjetas_regalo` se crea sola al arrancar el backend; también está en `sql/05_tarjetas_regalo.sql`.

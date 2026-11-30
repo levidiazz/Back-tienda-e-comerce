@@ -23,6 +23,7 @@ public class Pedido {
     private Direccion direccion;
     private Pago pago;
     private List<DetallePedido> detalles;
+    private List<TarjetaRegalo> tarjetasRegalo;
 
     public Integer getIdPedido() {
         return idPedido;
@@ -158,5 +159,13 @@ public class Pedido {
 
     public void setDetalles(List<DetallePedido> detalles) {
         this.detalles = detalles;
+    }
+
+    public List<TarjetaRegalo> getTarjetasRegalo() {
+        return tarjetasRegalo;
+    }
+
+    public void setTarjetasRegalo(List<TarjetaRegalo> tarjetasRegalo) {
+        this.tarjetasRegalo = tarjetasRegalo;
     }
 }

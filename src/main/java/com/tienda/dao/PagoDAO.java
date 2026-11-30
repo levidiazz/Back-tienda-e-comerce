@@ -2,6 +2,7 @@ package com.tienda.dao;
 
 import com.tienda.conexion.ConexionDB;
 import com.tienda.modelos.Pago;
+import com.tienda.modelos.TarjetaRegalo;
 import com.tienda.util.ApiExcepcion;
 import com.tienda.util.Cifrado;
 import java.math.BigDecimal;
@@ -34,7 +35,8 @@ public class PagoDAO {
         }
     }
 
-    public Pago registrar(int idUsuario, int idPedido, int idMetodo, String referencia) throws SQLException {
+    public Pago registrar(int idUsuario, int idPedido, int idMetodo, String referencia, String codigoRegalo) throws SQLException {
+        TarjetaRegaloDAO regalos = new TarjetaRegaloDAO();
         try (Connection conn = ConexionDB.getConexion()) {
             conn.setAutoCommit(false);
             try {
@@ -58,19 +60,43 @@ public class PagoDAO {
                         total = rs.getBigDecimal("total");
                     }
                 }
+                Integer idTarjeta = null;
+                if (codigoRegalo != null) {
+                    if (regalos.incluyeTarjetas(conn, idPedido)) {
+                        throw ApiExcepcion.solicitudInvalida("Las tarjetas de regalo no se pueden comprar con otra tarjeta de regalo");
+                    }
+                    TarjetaRegalo tarjeta = regalos.bloquear(conn, codigoRegalo);
+                    if (tarjeta == null) {
+                        throw ApiExcepcion.solicitudInvalida("El código de la tarjeta de regalo no existe");
+                    }
+                    if (!tarjeta.getActiva()) {
+                        throw ApiExcepcion.conflicto("Esa tarjeta de regalo fue cancelada");
+                    }
+                    if (tarjeta.getSaldo().compareTo(total) < 0) {
+                        throw ApiExcepcion.conflicto("La tarjeta de regalo solo tiene $" + tarjeta.getSaldo()
+                                + " y el pedido es de $" + total);
+                    }
+                    regalos.descontar(conn, tarjeta.getIdTarjeta(), total);
+                    idTarjeta = tarjeta.getIdTarjeta();
+                    referencia = "****" + tarjeta.getUltimos4();
+                }
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO pagos (id_pedido, id_metodo, monto, referencia) VALUES (?, ?, ?, ?)")) {
+                        "INSERT INTO pagos (id_pedido, id_metodo, monto, referencia, id_tarjeta_regalo) VALUES (?, ?, ?, ?, ?)")) {
                     ps.setInt(1, idPedido);
                     ps.setInt(2, idMetodo);
                     ps.setBigDecimal(3, total);
                     ps.setString(4, Cifrado.cifrar(referencia));
+                    ps.setObject(5, idTarjeta);
                     ps.executeUpdate();
                 }
+                boolean soloDigital = regalos.soloDigital(conn, idPedido);
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE pedidos SET estado = 'pagado' WHERE id_pedido = ?")) {
-                    ps.setInt(1, idPedido);
+                        "UPDATE pedidos SET estado = ?::estado_pedido WHERE id_pedido = ?")) {
+                    ps.setString(1, soloDigital ? "entregado" : "pagado");
+                    ps.setInt(2, idPedido);
                     ps.executeUpdate();
                 }
+                regalos.emitir(conn, idPedido);
                 Pago pago = buscarPorPedido(conn, idPedido);
                 conn.commit();
                 return pago;

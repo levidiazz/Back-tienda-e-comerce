@@ -2,12 +2,14 @@ package com.tienda.servlets;
 
 import com.tienda.dao.PagoDAO;
 import com.tienda.dao.PedidoDAO;
+import com.tienda.dao.TarjetaRegaloDAO;
 import com.tienda.modelos.ArticuloPedido;
 import com.tienda.modelos.NuevoPedido;
 import com.tienda.modelos.Pedido;
 import com.tienda.modelos.SolicitudPago;
 import com.tienda.modelos.Usuario;
 import com.tienda.util.ApiExcepcion;
+import com.tienda.util.IntentosLogin;
 import com.tienda.util.Sesion;
 import com.tienda.util.Validar;
 import jakarta.servlet.annotation.WebServlet;
@@ -32,6 +34,7 @@ public class PedidoServlet extends ApiServlet {
 
     private final transient PedidoDAO pedidoDAO = new PedidoDAO();
     private final transient PagoDAO pagoDAO = new PagoDAO();
+    private final transient TarjetaRegaloDAO tarjetaRegaloDAO = new TarjetaRegaloDAO();
 
     @Override
     protected void get(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -63,8 +66,21 @@ public class PedidoServlet extends ApiServlet {
             if (metodo == null) {
                 throw ApiExcepcion.solicitudInvalida("El método de pago no está disponible");
             }
-            String referencia = metodo.toLowerCase().contains("tarjeta") ? validarTarjeta(solicitud) : validarPaypal(solicitud);
-            creado(response, pagoDAO.registrar(usuario.getIdUsuario(), idPedido, idMetodo, referencia));
+            String nombre = metodo.toLowerCase();
+            if (nombre.contains("regalo")) {
+                String clave = "regalo:" + usuario.getIdUsuario();
+                IntentosLogin.verificar(clave);
+                String codigo = TarjetaRegaloDAO.normalizar(solicitud.getCodigoRegalo());
+                if (tarjetaRegaloDAO.consultar(codigo) == null) {
+                    IntentosLogin.registrarFallo(clave);
+                    throw ApiExcepcion.solicitudInvalida("El código de la tarjeta de regalo no existe");
+                }
+                IntentosLogin.limpiar(clave);
+                creado(response, pagoDAO.registrar(usuario.getIdUsuario(), idPedido, idMetodo, null, codigo));
+                return;
+            }
+            String referencia = nombre.contains("tarjeta") ? validarTarjeta(solicitud) : validarPaypal(solicitud);
+            creado(response, pagoDAO.registrar(usuario.getIdUsuario(), idPedido, idMetodo, referencia, null));
         } else {
             throw noEncontrada();
         }
@@ -83,7 +99,7 @@ public class PedidoServlet extends ApiServlet {
     }
 
     private Pedido pedidoPropio(Usuario usuario, int idPedido) throws Exception {
-        Pedido pedido = pedidoDAO.buscar(idPedido);
+        Pedido pedido = pedidoDAO.buscar(idPedido, true);
         if (pedido == null || !pedido.getIdUsuario().equals(usuario.getIdUsuario())) {
             throw ApiExcepcion.noEncontrado("El pedido no existe");
         }

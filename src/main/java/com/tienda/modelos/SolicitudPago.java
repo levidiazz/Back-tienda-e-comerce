@@ -8,6 +8,7 @@ public class SolicitudPago {
     private String vencimiento;
     private String cvv;
     private String referenciaPaypal;
+    private String codigoRegalo;
 
     public Integer getIdMetodo() {
         return idMetodo;
@@ -55,5 +56,13 @@ public class SolicitudPago {
 
     public void setReferenciaPaypal(String referenciaPaypal) {
         this.referenciaPaypal = referenciaPaypal;
+    }
+
+    public String getCodigoRegalo() {
+        return codigoRegalo;
+    }
+
+    public void setCodigoRegalo(String codigoRegalo) {
+        this.codigoRegalo = codigoRegalo;
     }
 }
